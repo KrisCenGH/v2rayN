@@ -113,18 +113,26 @@ jobs:
           compression-level: 0
 
   release:
-    name: sign and upload windows ${{ matrix.arch }} ${{ matrix.flavor }}
+    name: upload windows ${{ matrix.arch }} ${{ matrix.flavor }}
     if: inputs.release_tag != ''
     needs: build
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         arch: [x64, arm64]
         flavor: [wpf, desktop]
-    uses: ./.github/workflows/upload-sign.yml
-    with:
-      release_tag: ${{ inputs.release_tag }}
-      artifact_name: release-windows-installers-${{ matrix.arch }}
-      file_pattern: "v2rayN-windows-${{ matrix.arch == 'x64' && '64' || 'arm64' }}${{ matrix.flavor == 'desktop' && '-desktop' || '' }}.exe"
-    secrets:
-      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+    steps:
+      - name: Download installer artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: release-windows-installers-${{ matrix.arch }}
+          path: artifacts/${{ matrix.arch }}
+          pattern: "v2rayN-windows-${{ matrix.arch == 'x64' && '64' || 'arm64' }}${{ matrix.flavor == 'desktop' && '-desktop' || '' }}.exe"
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          files: artifacts/${{ matrix.arch }}/v2rayN-windows-${{ matrix.arch == 'x64' && '64' || 'arm64' }}${{ matrix.flavor == 'desktop' && '-desktop' || '' }}.exe
+          fail_on_unmatched_files: true
